@@ -9,7 +9,8 @@ Run from the project root:
 Pulls readings from a data source, advances the strobe, commits any target
 the strobe crossed, then draws the frame.
 
-Keys: Esc or Q to quit.
+Keys: Esc or Q to quit. On the touchscreen (no keyboard), tap the "X"
+button in the bottom-right corner instead.
 """
 
 import argparse
@@ -56,14 +57,14 @@ def main():
     args = parse_args()
     try:
         source = make_source(args)
-    except NotImplementedError as e:
-        print(f"Can't start in release mode: {e}", file=sys.stderr)
+    except Exception as e:
+        print(f"Can't start in {args.mode} mode: {e}", file=sys.stderr)
         sys.exit(1)
 
     screen = make_screen()
     clock = pygame.time.Clock()
 
-    radar = RadarDisplay(screen, mode=args.mode)
+    radar = RadarDisplay(screen)
     targets = TargetManager()
 
     running = True
@@ -76,10 +77,13 @@ def main():
             elif event.type == pygame.KEYDOWN and event.key in (
                     pygame.K_ESCAPE, pygame.K_q):
                 running = False
+            elif event.type == pygame.MOUSEBUTTONDOWN:
+                if radar.quit_button_hit(event.pos):
+                    running = False
 
         # 1) pull fresh readings into the target buffer
-        for tid, angle, rssi in source.poll():
-            targets.update_target(tid, angle, rssi)
+        for tid, az, el, rssi in source.poll():
+            targets.update_target(tid, az, el, rssi)
 
         # 2) advance the strobe; commit any target it crossed this frame
         radar.update_sweep(dt)
@@ -93,7 +97,7 @@ def main():
         targets.prune(config.TARGET_MAX_AGE)
 
         # 4) draw
-        radar.render(targets.targets())
+        radar.render(targets.targets(), source.status())
         pygame.display.flip()
 
     pygame.quit()

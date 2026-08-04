@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=AoA Radar
+Comment=Azimuth/elevation radar display (serial link)
+Exec=/home/chance/radar-gui/run.sh --mode release
+Icon=utilities-system-monitor
+Terminal=false
+Categories=Utility;

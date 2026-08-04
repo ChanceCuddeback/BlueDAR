@@ -31,13 +31,24 @@ TRAIL_FADE = 16         # per-frame phosphor decay (0..255, higher = shorter tai
 BLIP_DECAY = 0.35       # blip brightness lost per second between sweep passes
 TARGET_MAX_AGE = 8.0    # seconds without a reading before a target is pruned
 
-# --- signal -> position mapping -------------------------------------------
-# Horizontal (x) comes from Angle of Arrival; vertical (y) from RSSI.
-# Near/strong targets sit at the BOTTOM; far/weak targets near the TOP,
-# so the bottom->top strobe reveals near targets first.
-FOV_DEG = 120.0         # total horizontal field of view shown (AoA span)
-RSSI_NEAR = -45.0       # dBm mapped to the bottom edge (closest)
-RSSI_FAR = -95.0        # dBm mapped to the top edge (farthest)
+# --- angle -> position mapping ----------------------------------------------
+# Horizontal (x) comes from azimuth, vertical (y) from elevation -- a true
+# 2D angular plot. Readings outside the FOV are SATURATED (clamped) to the
+# edge rather than dropped, so an out-of-frame target still shows up pinned
+# to the boundary instead of disappearing. +elevation (up) is the TOP of the
+# grid, so the bottom->top strobe sweeps from looking down to looking up.
+FOV_AZ_DEG = 120.0      # total horizontal field of view shown
+FOV_EL_DEG = 60.0       # total vertical field of view shown
+
+# --- RSSI -> "hot/cold" mask -------------------------------------------------
+# RSSI is no longer mapped to a position. Instead each target latches its
+# first-ever RSSI reading as a baseline; the "heat" (0..1) tracks how much
+# the LIVE reading has improved relative to that baseline, driving a
+# tunnel-vision-style reveal mask around the blip (small/tight when cold,
+# wide/bright when hot). Heat tracks live, so it cools back down too.
+RSSI_HEAT_RANGE_DB = 20.0   # dB of improvement over baseline for full heat (1.0)
+MASK_MIN_RADIUS = 6         # px, halo radius at heat == 0 (cold / baseline)
+MASK_MAX_RADIUS = 26        # px, halo radius at heat == 1 (hottest)
 
 # --- palette (retro phosphor green on black) ------------------------------
 COL_BG = (0, 8, 0)          # near-black with a faint green cast
@@ -46,3 +57,13 @@ COL_GRID_DIM = (0, 70, 25)  # inner division lines
 COL_BLIP = (80, 255, 120)   # target blip (scaled by brightness)
 COL_SWEEP = (120, 255, 160) # the moving strobe line
 COL_TEXT = (0, 200, 80)     # HUD text
+
+# status box (top-right): reflects the data source's live status() value
+COL_STATUS_TEST = (0, 160, 70)        # dim green -- simulated, not real hardware
+COL_STATUS_STANDBY = (210, 160, 0)    # amber -- release mode, no serial link yet
+COL_STATUS_CONNECTED = (120, 255, 160) # bright green -- live serial link
+
+# --- on-screen quit button ---------------------------------------------
+# There's no keyboard on the deployed touchscreen, so this is the primary
+# way to close the app there; Esc/Q still work too when a keyboard is handy.
+QUIT_BUTTON_SIZE = 44   # px, square touch target, bottom-right corner

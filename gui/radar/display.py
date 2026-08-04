@@ -16,16 +16,24 @@ import pygame
 
 from config import (
     GRID_MARGIN, GRID_DIVS_X, GRID_DIVS_Y, FONT_SIZE,
-    SWEEP_SPEED, TRAIL_FADE, FOV_DEG,
+    SWEEP_SPEED, TRAIL_FADE, FOV_AZ_DEG, FOV_EL_DEG,
+    MASK_MIN_RADIUS, MASK_MAX_RADIUS, QUIT_BUTTON_SIZE,
     COL_BG, COL_GRID, COL_GRID_DIM, COL_BLIP, COL_SWEEP, COL_TEXT,
+    COL_STATUS_TEST, COL_STATUS_STANDBY, COL_STATUS_CONNECTED,
 )
+
+# data source status() value -> (label, color) for the top-right status box
+STATUS_STYLES = {
+    "test": ("TEST MODE", COL_STATUS_TEST),
+    "standby": ("STANDBY", COL_STATUS_STANDBY),
+    "connected": ("SERIAL LINK", COL_STATUS_CONNECTED),
+}
 
 
 class RadarDisplay:
-    def __init__(self, surface, mode="test"):
+    def __init__(self, surface):
         self.screen = surface
         self.w, self.h = surface.get_size()
-        self.mode = mode
 
         # persistent phosphor layer for the sweep afterglow
         self.trail = pygame.Surface((self.w, self.h), pygame.SRCALPHA)
@@ -34,6 +42,11 @@ class RadarDisplay:
         self.grid = self._build_grid()
 
         self.font = pygame.font.SysFont("monospace", FONT_SIZE, bold=True)
+
+        # on-screen quit button, bottom-right corner
+        self.quit_rect = pygame.Rect(
+            self.w - QUIT_BUTTON_SIZE - 4, self.h - QUIT_BUTTON_SIZE - 4,
+            QUIT_BUTTON_SIZE, QUIT_BUTTON_SIZE)
 
         # sweep starts at the bottom edge and rises
         self.sweep_y = self._gy1()
@@ -67,9 +80,13 @@ class RadarDisplay:
             y = round(y0 + (y1 - y0) * i / GRID_DIVS_Y)
             pygame.draw.line(g, COL_GRID_DIM, (x0, y), (x1, y), 1)
 
-        # emphasized center column = bearing 0 (straight ahead)
+        # emphasized center column = azimuth 0 (straight ahead)
         cx = round((x0 + x1) / 2)
         pygame.draw.line(g, COL_GRID, (cx, y0), (cx, y1), 1)
+
+        # emphasized center row = elevation 0 (level)
+        cy = round((y0 + y1) / 2)
+        pygame.draw.line(g, COL_GRID, (x0, cy), (x1, cy), 1)
         return g
 
     # --- sweep -------------------------------------------------------------
@@ -90,7 +107,7 @@ class RadarDisplay:
         return lo <= target_y <= hi
 
     # --- render ------------------------------------------------------------
-    def render(self, targets):
+    def render(self, targets, status):
         # 1) phosphor decay: subtract a little from every channel (incl. alpha)
         self.trail.fill(
             (TRAIL_FADE, TRAIL_FADE, TRAIL_FADE, TRAIL_FADE),
@@ -117,32 +134,57 @@ class RadarDisplay:
                 self._draw_blip(t)
 
         # 5) HUD
-        self._draw_hud(targets)
+        self._draw_hud()
+        self._draw_status(status)
+        self._draw_quit_button()
+
+    def quit_button_hit(self, pos):
+        """True if `pos` (a mouse/touch event position) hit the quit button."""
+        return self.quit_rect.collidepoint(pos)
 
     def _draw_blip(self, t):
         b = t.brightness
         x, y = int(t.disp_x), int(t.disp_y)
         col = (int(COL_BLIP[0] * b), int(COL_BLIP[1] * b), int(COL_BLIP[2] * b))
 
-        # soft glow halo
-        halo = pygame.Surface((24, 24), pygame.SRCALPHA)
-        ga = int(120 * b)
-        pygame.draw.circle(halo, (*COL_BLIP, ga), (12, 12), 10)
-        pygame.draw.circle(halo, (*COL_BLIP, min(255, ga + 60)), (12, 12), 5)
-        self.screen.blit(halo, (x - 12, y - 12))
+        # tunnel-vision "hot/cold" reveal mask: tight and dim at baseline,
+        # widening and brightening as the live RSSI improves relative to
+        # this target's first (baseline) reading -- see Target.heat.
+        heat = t.heat
+        r = int(MASK_MIN_RADIUS + heat * (MASK_MAX_RADIUS - MASK_MIN_RADIUS))
+        halo = pygame.Surface((r * 2, r * 2), pygame.SRCALPHA)
+        ga = int((60 + 90 * heat) * b)
+        pygame.draw.circle(halo, (*COL_BLIP, ga), (r, r), r)
+        pygame.draw.circle(halo, (*COL_BLIP, min(255, ga + 60)), (r, r), max(2, r // 2))
+        self.screen.blit(halo, (x - r, y - r))
 
         pygame.draw.circle(self.screen, col, (x, y), 3)
 
         lbl = self.font.render(t.tid, True, col)
         self.screen.blit(lbl, (x + 6, y - 6))
 
-    def _draw_hud(self, targets):
-        active = sum(1 for t in targets if t.committed and t.brightness > 0.05)
-        lines = [
-            f"AoA RADAR  FOV {int(FOV_DEG)}  [{self.mode.upper()}]",
-            f"TARGETS {active}",
-        ]
-        yy = 4
-        for ln in lines:
-            self.screen.blit(self.font.render(ln, True, COL_TEXT), (6, yy))
-            yy += FONT_SIZE + 2
+    def _draw_hud(self):
+        line = f"AoA RADAR  FOV {int(FOV_AZ_DEG)}x{int(FOV_EL_DEG)}"
+        self.screen.blit(self.font.render(line, True, COL_TEXT), (6, 4))
+
+    def _draw_status(self, status):
+        """Top-right status box: TEST MODE / STANDBY / SERIAL LINK,
+        reflecting the data source's live status() value."""
+        label, col = STATUS_STYLES.get(status, ("UNKNOWN", COL_TEXT))
+        text = self.font.render(label, True, col)
+        pad = 4
+        box_w = text.get_width() + pad * 2
+        box_h = text.get_height() + pad * 2
+        x = self.w - box_w - 6
+        y = 4
+        pygame.draw.rect(self.screen, COL_GRID_DIM, (x, y, box_w, box_h))
+        pygame.draw.rect(self.screen, col, (x, y, box_w, box_h), 1)
+        self.screen.blit(text, (x + pad, y + pad))
+
+    def _draw_quit_button(self):
+        pygame.draw.rect(self.screen, COL_GRID_DIM, self.quit_rect)
+        pygame.draw.rect(self.screen, COL_GRID, self.quit_rect, 1)
+        lbl = self.font.render("X", True, COL_TEXT)
+        lx = self.quit_rect.centerx - lbl.get_width() // 2
+        ly = self.quit_rect.centery - lbl.get_height() // 2
+        self.screen.blit(lbl, (lx, ly))
