@@ -7,17 +7,23 @@ A source needs two things:
               "connected".
 
 SimulatedSource runs with no hardware so you can develop the UI anywhere.
-SerialSource opens the real anchor/tag link (e.g. a u-blox ANT-B10 anchor +
-BLE 5.1 AoA tag) and tracks whether it's up, but the on-wire frame protocol
-itself is still TODO -- see poll() below. UDPSource is an unstarted stub.
+SerialSource reads the real anchor/tag link (a u-blox ANT-B10 anchor + BLE
+5.1 AoA tag, "+UUDF:" frames over serial). UDPSource is an unstarted stub.
 """
 
 import abc
+import csv
 import math
 import random
+import re
 import time
 
 import serial
+from serial.tools import list_ports
+
+from config import (
+    SERIAL_PORT_INDEX, SERIAL_RECONNECT_INTERVAL, SERIAL_REFRESH_RATE,
+)
 
 
 class DataSource(abc.ABC):
@@ -69,49 +75,121 @@ class SimulatedSource(DataSource):
         return "test"
 
 
+def _natural_sort_key(device):
+    """Sort "COM9" before "COM10", and "/dev/ttyUSB2" before ".../ttyUSB10"."""
+    m = re.search(r"(\d+)$", device)
+    return (device[:m.start()], int(m.group(1))) if m else (device, -1)
+
+
+def _candidate_ports():
+    """Serial ports that could plausibly be one of the anchor's 4 USB
+    interfaces, in a stable order. Excludes the Pi's own built-in UART
+    (ttyAMA*/serial0), which would otherwise throw off the "3rd port" index.
+    """
+    ports = [p.device for p in list_ports.comports()
+             if "ttyAMA" not in p.device and "serial0" not in p.device]
+    return sorted(ports, key=_natural_sort_key)
+
+
 class SerialSource(DataSource):
     """Reads azimuth/elevation/RSSI frames from the anchor/tag over serial.
 
-    Opening the port and tracking link status (for the STANDBY / SERIAL LINK
-    UI indicator) is implemented and retries in the background if the anchor
-    isn't plugged in yet. The on-wire frame protocol itself is still TODO --
-    see poll().
+    Frames look like:
+        +UUDF:<tid>,<rssi>,<azimuth>,<elevation>,<unused>,<channel>,
+              <anchor_id>,<user_str>,<timestamp_ms>,<event_counter>
+
+    The tag sends far more of these than the display needs, so readings are
+    buffered per tid and averaged, with the average for each tid emitted
+    from poll() once every SERIAL_REFRESH_RATE seconds (not on every call).
     """
 
-    RECONNECT_INTERVAL = 2.0   # seconds between reconnect attempts while down
-
-    def __init__(self, port, baud=115200):
-        self._port_name = port
+    def __init__(self, port=None, baud=115200):
+        self._port_name = port          # None = auto-detect, see _resolve_port
         self._baud = baud
         self._serial = None
         self._last_attempt = 0.0
+        self._line_buf = ""             # partial line, carried across polls
+        self._readings = {}             # tid -> [(az, el, rssi), ...] since last flush
+        self._last_flush = time.time()
         self._try_connect()
+
+    def _resolve_port(self):
+        if self._port_name:
+            return self._port_name
+        ports = _candidate_ports()
+        if len(ports) > SERIAL_PORT_INDEX:
+            return ports[SERIAL_PORT_INDEX]
+        return None
 
     def _try_connect(self):
         self._last_attempt = time.time()
-        try:
-            self._serial = serial.Serial(self._port_name, self._baud, timeout=0)
-        except serial.SerialException:
+        port = self._resolve_port()
+        if port is None:
             self._serial = None
+            return
+        try:
+            ser = serial.Serial(port, self._baud, timeout=0)
+            ser.reset_input_buffer()
+            ser.write(b"AT\r\n")
+        except (serial.SerialException, OSError):
+            self._serial = None
+            return
+        self._serial = ser
+        self._line_buf = ""
 
     def status(self):
         return "connected" if self._serial is not None else "standby"
 
     def poll(self):
         if self._serial is None:
-            if time.time() - self._last_attempt >= self.RECONNECT_INTERVAL:
+            if time.time() - self._last_attempt >= SERIAL_RECONNECT_INTERVAL:
                 self._try_connect()
             return []
 
-        # TODO: read available bytes, parse tid/azimuth/elevation/rssi
-        # frames, keep a dict of the newest value per tid, and return them
-        # as a list. Azimuth/elevation are in degrees (out-of-frame values
-        # are fine as-is -- the display saturates them); smooth noisy RSSI
-        # (EMA) before returning it, since Target.heat reacts to it
-        # directly frame-to-frame. On a read error the anchor was likely
-        # unplugged -- drop back to standby so the UI reflects it:
-        #     self._serial.close(); self._serial = None
-        return []
+        try:
+            n = self._serial.in_waiting
+            data = self._serial.read(n) if n else b""
+        except (serial.SerialException, OSError):
+            self._serial.close()
+            self._serial = None
+            return []
+
+        if data:
+            self._line_buf += data.decode("utf-8", errors="ignore")
+            while "\n" in self._line_buf:
+                line, self._line_buf = self._line_buf.split("\n", 1)
+                self._handle_line(line.strip())
+
+        now = time.time()
+        if now - self._last_flush < SERIAL_REFRESH_RATE:
+            return []
+        self._last_flush = now
+        return self._flush()
+
+    def _handle_line(self, line):
+        if not line.startswith("+UUDF:"):
+            return
+        try:
+            fields = next(csv.reader([line[len("+UUDF:"):]]))
+            tid = fields[0]
+            rssi = float(fields[1])
+            azimuth = float(fields[2])
+            elevation = float(fields[3])
+        except (StopIteration, ValueError, IndexError):
+            return
+        self._readings.setdefault(tid, []).append((azimuth, elevation, rssi))
+
+    def _flush(self):
+        """Average buffered readings per tid and clear the buffer."""
+        out = []
+        for tid, readings in self._readings.items():
+            n = len(readings)
+            az = sum(r[0] for r in readings) / n
+            el = sum(r[1] for r in readings) / n
+            rssi = sum(r[2] for r in readings) / n
+            out.append((tid, az, el, rssi))
+        self._readings.clear()
+        return out
 
 
 class UDPSource(DataSource):

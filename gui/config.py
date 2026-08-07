@@ -9,15 +9,26 @@ values to change look and behavior without touching the modules in radar/.
 SCREEN_W = 480          # native width of the SunFounder 3.5" panel
 SCREEN_H = 320          # native height
 FULLSCREEN = True       # set True when running on the Pi's 3.5" screen
-TARGET_FPS = 30         # panel does up to ~50 FPS over SPI; 30 leaves headroom
+TARGET_FPS = 50         # panel does up to ~50 FPS over SPI; 30 leaves headroom
 
 # --- deployment mode ---------------------------------------------------
 # "test":    SimulatedSource -- wandering fake targets, no hardware needed.
 # "release": SerialSource -- reads real AoA/RSSI frames from the anchor.
 # Overridden by the --mode command-line flag; this is just the default.
 MODE = "test"
-SERIAL_PORT = "/dev/ttyACM0"
+
+# --- serial link (release mode) ---------------------------------------------
+# The anchor exposes 4 USB serial interfaces; the AoA/RSSI stream we want is
+# the 3rd. SERIAL_PORT = None auto-detects it (3rd of the enumerated serial
+# ports, sorted, excluding the Pi's own built-in UART) and re-scans every
+# SERIAL_RECONNECT_INTERVAL seconds until it's plugged in. If auto-detect
+# ever picks the wrong port, set SERIAL_PORT to an explicit device path
+# ("/dev/ttyUSB2") or COM port ("COM7") to hard-code it instead.
+SERIAL_PORT = None
+SERIAL_PORT_INDEX = 2               # 0-based; 2 = third, when auto-detecting
 SERIAL_BAUD = 115200
+SERIAL_RECONNECT_INTERVAL = 1.0     # seconds between (re)connect attempts while down
+SERIAL_REFRESH_RATE = 1.0           # seconds between averaged readings from the buffer
 
 # --- grid layout -----------------------------------------------------------
 GRID_MARGIN = 24        # px border between the grid and the screen edge

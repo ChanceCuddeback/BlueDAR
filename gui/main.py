@@ -31,7 +31,8 @@ def parse_args():
              "(default: %(default)s)")
     parser.add_argument(
         "--port", default=config.SERIAL_PORT,
-        help="serial port to use in release mode (default: %(default)s)")
+        help="serial port to use in release mode; omit to auto-detect "
+             "(default: %(default)s)")
     parser.add_argument(
         "--baud", type=int, default=config.SERIAL_BAUD,
         help="serial baud rate to use in release mode (default: %(default)s)")
