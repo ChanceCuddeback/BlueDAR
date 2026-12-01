@@ -20,7 +20,7 @@ KiCad 10 project: `tag/` · project library: `tag/lib/` (made by
 | USB | VBUS, USB_DP/DM not connected | Not used |
 | SWD | Tag-Connect TC2030-IDC-NL pads: VCC, SWDIO, RESET_N, SWDCLK, GND, (SWO) | No part cost, small footprint. RESET_N has an internal pull-up. |
 | Edge I/O | Pads for GND, VCC, UART TX, UART RX, plus 2 spare GPIO | The firmware's AT host is on uart0. Logic level equals VCC, which works with the Pi's 3.3 V UART. |
-| Debug | One green LED + 1 kΩ | Keeps the firmware's LED code; the other LED nodes get stubbed in the devicetree. |
+| Debug | One red LED + 1 kΩ | Keeps the firmware's LED code; the other LED nodes get stubbed in the devicetree. |
 | Antenna | Antenna end flush with the board edge. 8.0 × 3.1 mm copper keep-out on all layers (in the footprint). GND strips down both sides to the 4 EAGP pads. | UBX-19052230 §2.6.2.1, Fig. 8 |
 
 ## Antenna compromises (accepted for size)
@@ -42,7 +42,7 @@ cell holder out of the antenna keep-out, and keep the enclosure plastic
 | C1, C2 | 22 µF 6.3 V X5R 0603 | CL10A226MQ8NRNC | C59461 | Basic |
 | C3 | 100 nF 16 V X7R 0402 | CL05B104KO5NNNC | C1525 | Basic |
 | R1 | 1 kΩ 1 % 0402 | 0402WGF1001TCE | C11702 | Basic |
-| LED1 | Green LED 0603 | Everlight 19-217/GHC-YR1S2/3T | C72043 | Basic |
+| LED1 | Red LED 0603 (Vf 1.8–2.4 V; green needs ~3 V, too much for a coin cell behind D1) | Hubei KENTO KT-0603R | C2286 | Basic |
 | J1 | SWD (TC2030-IDC-NL footprint, no part) | — | — | — |
 | J2 | 6 SMD edge pads, 2.0 mm pitch (no part) | — | — | — |
 

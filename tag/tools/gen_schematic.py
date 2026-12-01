@@ -302,12 +302,12 @@ def build():
         j1.net(num, swd[nm])
 
     # ---- Debug LED (active high)
-    s.text("Debug LED (active high on GPIO_1 / P0.13)", 20, 140)
+    s.text("Debug LED (active high on GPIO_1 / P0.13). Red: Vf ~1.9 V works from a coin cell", 20, 140)
     r1 = s.symbol("Device:R", "R1", "1k", 35, 150, rot=90,
                   fields={"Footprint": "Resistor_SMD:R_0402_1005Metric", "MPN": "0402WGF1001TCE", "LCSC": "C11702"},
                   ref_off=(0, -3), val_off=(0, 3))
-    led = s.symbol("Device:LED", "LED1", "green", 55, 150, rot=180,
-                   fields={"Footprint": "LED_SMD:LED_0603_1608Metric", "MPN": "19-217/GHC-YR1S2/3T", "LCSC": "C72043"},
+    led = s.symbol("Device:LED", "LED1", "red", 55, 150, rot=180,
+                   fields={"Footprint": "LED_SMD:LED_0603_1608Metric", "MPN": "KT-0603R", "LCSC": "C2286"},
                    ref_off=(0, -4), val_off=(0, 4))
     r1.net("1", "LED")
     r1.wire_to("2", led, "2")  # R1 -> LED anode
