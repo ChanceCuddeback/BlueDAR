@@ -83,6 +83,7 @@ GPIO_42/43/44.
   - Pins 26/30 escape inward with 0.12 mm traces to vias in the gaps of the centre (EGP) pad grid.
 - **J1 (Tag-Connect TC2030-NL):** in the top-right corner. Its three alignment holes are all clear of the holder body, so the guide pins can pass through.
 - **J2 edge pads:** 6 SMD pads at 2.0 mm pitch on the left edge (no through-holes, because the holder is underneath).
+- **Tooling holes:** TH1–TH3, 1.152 mm non-plated JLCPCB PCBA tooling holes, are board-only footprints (`tag:ToolingHole_JLC_1.152mm`) at top-left, bottom-right and bottom-left. Each has a copper keep-out ring on every layer, and all three clear the coin holder's body on the back.
 - **Rules:** JLCPCB 4-layer limits in `tag/tag.kicad_dru`.
   - Netclasses: Default is 0.15 mm track / 0.12 mm clearance. Power (VCC, GND, VBAT) is 0.3 mm. Vias are 0.3/0.5 mm.
   - No via-in-pad is used.

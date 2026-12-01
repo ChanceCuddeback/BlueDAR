@@ -249,6 +249,30 @@ def gen_edgepads(n=6, pitch=2.0, w=1.8, h=1.3):
     return "".join(L)
 
 
+def gen_tooling_hole(drill=1.152, mask_margin=0.148, keepout_r=0.95):
+    """JLCPCB PCBA tooling hole: 1.152 mm NPTH, solder mask opened 0.148 mm past the hole
+    (https://jlcpcb.com/help/article/how-to-add-tooling-holes-for-pcb-assembly-order).
+    Board-only (not in the schematic, BOM or position files). A round copper keep-out
+    on every layer gives the isolation ring JLC asks for on inner layers."""
+    L = ['(footprint "ToolingHole_JLC_1.152mm"\n\t(version 20241229)\n\t(generator "tag_gen")\n\t(generator_version "1.0")\n\t(layer "F.Cu")\n',
+         '\t(descr "JLCPCB PCBA tooling hole, 1.152 mm NPTH, mask +0.148 mm, copper keep-out on all layers")\n',
+         '\t(tags "tooling hole fiducial JLCPCB")\n',
+         f'\t(property "Reference" "TH**" (at 0 -1.6 0) (layer "F.SilkS") (hide yes) (uuid "{U()}") (effects (font (size 0.8 0.8) (thickness 0.12))))\n',
+         f'\t(property "Value" "ToolingHole" (at 0 1.6 0) (layer "F.Fab") (uuid "{U()}") (effects (font (size 0.8 0.8) (thickness 0.12))))\n',
+         '\t(attr board_only exclude_from_pos_files exclude_from_bom)\n',
+         f'\t(fp_circle (center 0 0) (end {keepout_r + 0.25:.3f} 0) (stroke (width 0.05) (type solid)) (fill no) (layer "F.CrtYd") (uuid "{U()}"))\n',
+         f'\t(pad "" np_thru_hole circle (at 0 0) (size {drill} {drill}) (drill {drill}) (layers "*.Cu" "*.Mask") '
+         f'(solder_mask_margin {mask_margin}) (uuid "{U()}"))\n']
+    pts = " ".join(f"(xy {keepout_r * math.cos(2 * math.pi * i / 24):.4f} {keepout_r * math.sin(2 * math.pi * i / 24):.4f})" for i in range(24))
+    L.append(f'\t(zone (net 0) (net_name "") (layers "*.Cu") (uuid "{U()}") (name "tooling hole isolation") (hatch edge 0.5)\n'
+             '\t\t(connect_pads (clearance 0))\n\t\t(min_thickness 0.25)\n\t\t(filled_areas_thickness no)\n'
+             '\t\t(keepout (tracks not_allowed) (vias not_allowed) (pads allowed) (copperpour not_allowed) (footprints allowed))\n'
+             '\t\t(placement (enabled no) (sheetname ""))\n\t\t(fill (thermal_gap 0.5) (thermal_bridge_width 0.5))\n'
+             f'\t\t(polygon (pts {pts}))\n\t)\n')
+    L.append('\t(embedded_fonts no)\n)\n')
+    return "".join(L)
+
+
 if __name__ == "__main__":
     os.makedirs(os.path.join(LIB, "tag.pretty"), exist_ok=True)
     out = {
@@ -256,6 +280,7 @@ if __name__ == "__main__":
         "tag.pretty/NINA-B406.kicad_mod": gen_footprint(),
         "tag.pretty/BatteryHolder_Kinghelm_KH-CR2032-2-1.kicad_mod": gen_battery(),
         "tag.pretty/EdgePads_1x06_P2.00mm.kicad_mod": gen_edgepads(),
+        "tag.pretty/ToolingHole_JLC_1.152mm.kicad_mod": gen_tooling_hole(),
     }
     for name, text in out.items():
         with open(os.path.join(LIB, name), "w", newline="\n") as f:

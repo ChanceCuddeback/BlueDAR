@@ -101,9 +101,10 @@ class Builder:
         fp = load_fp(comp["footprint"])
         fp.SetReference(ref)
         fp.SetValue(comp["value"])
-        fp.SetPath(pcbnew.KIID_PATH("/" + comp["tstamp"]))
-        fp.SetSheetname("Root")
-        fp.SetSheetfile("tag.kicad_sch")
+        if comp["tstamp"]:                      # board-only footprints (tooling holes) have no symbol
+            fp.SetPath(pcbnew.KIID_PATH("/" + comp["tstamp"]))
+            fp.SetSheetname("Root")
+            fp.SetSheetfile("tag.kicad_sch")
         for k, v in comp["fields"].items():
             if k in ("LCSC", "MPN"):
                 fp.SetField(k, v)
@@ -284,7 +285,9 @@ def clear_for_via(B, x, y, keepout, clearance=0.25):
             x1, y1 = local(bb.GetEnd())
             dx = max(x0 - x, 0, x - x1)
             dy = max(y0 - y, 0, y - y1)
-            if math.hypot(dx, dy) < r + clearance:
+            # NPTH (tooling / Tag-Connect holes) carry a copper keep-out ring: stay further away
+            extra = 0.45 if p.GetAttribute() == pcbnew.PAD_ATTRIB_NPTH else 0.0
+            if math.hypot(dx, dy) < r + clearance + extra:
                 return False
     return True
 
@@ -309,6 +312,17 @@ def build():
     B.place("D1", comps["D1"], -9.5, 3.0, rot=180)
     B.place("C1", comps["C1"], -2.0, 3.5, rot=0)
     B.place("C2", comps["C2"], -2.0, 5.5, rot=0)
+
+    # JLCPCB PCBA tooling holes (1.152 mm NPTH, board-only footprints, not in BOM/CPL).
+    # Two in diagonally opposite corners plus a third, asymmetric so the board can't be
+    # loaded rotated. All in empty copper, clear of traces, pads, the antenna keep-out and,
+    # on the back, the coin-holder body (r = 11.29 mm round local (0, 0)).
+    TOOLING = (("TH1", -7.9, -13.7),     # top-left: right of the J2 labels, left of U1's courtyard
+               ("TH2", 9.7, 7.8),        # bottom-right: diagonal from TH1, just outside the holder body
+               ("TH3", -11.0, 8.0))      # bottom-left
+    for ref, x, y in TOOLING:
+        B.place(ref, {"footprint": "tag:ToolingHole_JLC_1.152mm", "value": "ToolingHole",
+                      "tstamp": None, "fields": {}}, x, y)
 
     # assign pad nets from the schematic netlist
     for name, nodes in nets.items():

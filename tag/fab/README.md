@@ -28,6 +28,11 @@ DRC report from that run is `tag-drc.rpt`.
 
 - **Side:** Top only. The 7 placed parts are U1, C1–C3, D1, R1 and LED1.
 - **Tier:** try Economic first. If the NINA-B406 (C6614838) gets flagged, switch to Standard.
+- **Tooling holes:** choose **Added by customer**. The board has three, per [JLCPCB's guide](https://jlcpcb.com/help/article/how-to-add-tooling-holes-for-pcb-assembly-order):
+  - 1.152 mm non-plated, with the solder mask opened 0.148 mm past the hole (1.448 mm) and a 0.95 mm-radius copper keep-out ring on all four layers.
+  - Positions: TH1 top-left, TH2 bottom-right (diagonally opposite), TH3 bottom-left. They're in the NPTH drill file alongside the three Tag-Connect holes.
+  - They aren't in the BOM or CPL.
+  - If JLCPCB's review rejects them, it adds its own by default, so the order isn't blocked.
 - **Not in the assembly files:**
   - **BT1** (Kinghelm KH-CR2032-2-1, LCSC C5365915): through-hole on the back. Hand-solder it, or add JLC THT assembly. The square pad is **+**.
   - **J1** (Tag-Connect TC2030-NL) and **J2** (edge pads): bare pads, nothing to place. J2 does get solder paste, so it comes out pre-tinned for wires and pogo pins.
