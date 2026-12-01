@@ -6,3 +6,9 @@ gui/run.sh
 gui/CLAUDE.md
 
 ~$*
+# Python bytecode
+__pycache__/
+
+# KiCad local history and lock files
+.history/
+*.lck
