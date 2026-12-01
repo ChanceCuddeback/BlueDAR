@@ -78,3 +78,12 @@ COL_STATUS_CONNECTED = (120, 255, 160) # bright green -- live serial link
 # There's no keyboard on the deployed touchscreen, so this is the primary
 # way to close the app there; Esc/Q still work too when a keyboard is handy.
 QUIT_BUTTON_SIZE = 44   # px, square touch target, bottom-right corner
+
+# --- commit sound --------------------------------------------------------
+# Plays once each time a blip is committed (the sweep crosses a target and
+# snaps it to its live position -- see Target.commit()). If there's no
+# audio device (or the file fails to load), the app logs a warning and
+# carries on silently rather than crashing -- sound is a nice-to-have.
+SOUND_ENABLED = True
+SOUND_FILE = "assets/beep.mp3"
+SOUND_VOLUME = 0.6      # 0..1

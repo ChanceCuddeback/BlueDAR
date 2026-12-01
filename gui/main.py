@@ -18,6 +18,7 @@ import sys
 import pygame
 
 import config
+from radar.audio import CommitSound
 from radar.display import RadarDisplay
 from radar.target import TargetManager
 from radar.datasource import SimulatedSource, SerialSource
@@ -67,6 +68,7 @@ def main():
 
     radar = RadarDisplay(screen)
     targets = TargetManager()
+    commit_sound = CommitSound()
 
     running = True
     while running:
@@ -92,6 +94,7 @@ def main():
             _, live_y = t.live_xy()
             if radar.crossed(live_y):
                 t.commit()
+                commit_sound.play()
 
         # 3) decay + prune
         targets.decay(dt, config.BLIP_DECAY)

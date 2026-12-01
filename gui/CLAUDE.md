@@ -11,17 +11,16 @@ refreshing each blip as the strobe crosses it. RSSI drives a separate
 "hot/cold" reveal mask rather than position (see Key concepts). Written in
 **Pygame** for easy dev and direct 2D control of the look.
 
-Status: working first pass with a built-in simulated data feed. Real
-hardware link (`SerialSource`) opens the port and tracks connection status,
-but the on-wire frame protocol itself is still unimplemented — see TODO.
-`preview.png` shows the intended look (predates the az/el + hot/cold rework,
-so treat it as a look/feel reference, not a literal current screenshot).
+Status: working end-to-end with both a simulated feed and the real u-blox
+ANT-B10 anchor over serial (`SerialSource` parses live `+UUDF:` frames —
+confirmed tracking a real BLE tag). `preview.png` shows the intended look
+(predates the az/el + hot/cold rework, so treat it as a look/feel
+reference, not a literal current screenshot).
 
 Two run modes, picked with `--mode` (default `test`, see `config.MODE`):
 - `test` — `SimulatedSource`, wandering fake targets, no hardware needed.
-- `release` — `SerialSource`, opens the real serial port and shows
-  STANDBY/SERIAL LINK depending on whether it's connected; no target data
-  flows yet since frame parsing is still TODO.
+- `release` — `SerialSource`, auto-detects and opens the anchor's serial
+  port and shows STANDBY/SERIAL LINK depending on whether it's connected.
 
 Not auto-started at boot. Launched on demand from the **"AoA Radar" desktop
 icon** (double-tap on the touchscreen) or the **"Pi: Run Radar"** VS Code
@@ -93,8 +92,11 @@ config.py            # ALL tunables (colors, geometry, speeds, FOV, heat mask)
 radar/
   geometry.py        # azimuth+elevation -> (x,y) pixels, saturating out-of-frame
   target.py          # Target dataclass + TargetManager (sweep-commit model, heat)
-  datasource.py      # DataSource ABC, SimulatedSource, SerialSource, UDP stub
+  datasource.py      # DataSource ABC, SimulatedSource, SerialSource (+UUDF: parsing), UDP stub
   display.py         # RadarDisplay: grid, phosphor sweep, blips, hot/cold mask, HUD/status
+  audio.py           # CommitSound: plays assets/beep.mp3 on each Target.commit()
+assets/
+  beep.mp3           # commit sound effect
 desktop/
   radar-gui.desktop  # source of truth for the Pi's "AoA Radar" desktop icon
 run.sh               # launcher: resolves DISPLAY/XAUTHORITY, execs main.py
@@ -149,25 +151,39 @@ pass. `Target.heat` is read live every frame regardless of commit state.
   `pygame.MOUSEBUTTONDOWN` events — the resistive touch panel surfaces taps
   as ordinary mouse clicks under X11, no separate touch-event handling
   needed.
+- **Commit sound** (`radar/audio.py`): `CommitSound.play()` is called
+  alongside every `Target.commit()` in `main.py`'s loop — one beep per blip
+  update, not per frame, so simultaneous commits layer naturally across
+  pygame's mixer channels. Loading/playback failures (no audio device, file
+  missing) are caught and logged once; `play()` then just becomes a no-op
+  rather than crashing the app. `SOUND_ENABLED=False` disables it outright.
 
-## Plugging in real data (main next step)
+## Real data (`SerialSource`, `radar/datasource.py`)
 
-`SerialSource` (`radar/datasource.py`) already opens the port and tracks
-link status for the STANDBY/SERIAL LINK indicator, retrying every
-`RECONNECT_INTERVAL` seconds while down. What's left is the on-wire frame
-protocol: fill in `poll()` to read available bytes, parse
-tid/azimuth/elevation/rssi frames, keep a dict of the newest value per tid,
-and return `[(tid, azimuth_deg, elevation_deg, rssi), ...]`. On a read
-error, close the port and drop `self._serial` back to `None` so `status()`
-falls back to standby. Run with `python main.py --mode release` (or the
-desktop icon, which already launches in release mode).
-- Serial is the likely path from a u-blox ANT-B10 anchor + BLE 5.1 AoA tag;
-  parse frames into newest-value-per-tid and return them.
-- Conventions the mapping expects: `azimuth_deg`/`elevation_deg` in degrees,
-  0 = straight ahead / level. Out-of-frame values don't need pre-clamping —
-  `az_el_to_screen()` saturates them. `rssi` in dBm (negative); smooth noisy
-  RSSI (EMA) before returning it, since `Target.heat` reacts to it directly
-  frame-to-frame with no smoothing of its own.
+Fully working against the real u-blox ANT-B10 anchor:
+- **Port auto-detect**: the anchor exposes 4 USB serial interfaces (FTDI
+  FT4232H → `/dev/ttyUSB0-3` on Linux); the AoA stream is the 3rd
+  (`SERIAL_PORT_INDEX`). `_candidate_ports()` enumerates and natural-sorts
+  serial ports, excluding the Pi's own UART (`ttyAMA*`) which otherwise
+  throws the index off. Confirmed correct against real hardware. Set
+  `SERIAL_PORT` explicitly to bypass auto-detect if it ever picks wrong.
+- **Connect/retry**: opens the port, `reset_input_buffer()`, writes
+  `AT\r\n` (matches the working `read_serial.py` reference script), and
+  retries every `SERIAL_RECONNECT_INTERVAL` seconds while down. A bare
+  `AT` gets `ERROR`/`UNKNOWN_COMMAND` back from the anchor's u-blox AT
+  command set (unlike classic Hayes modems, that's expected/harmless —
+  frames stream regardless once a tag is powered on nearby).
+- **Frame parsing**: `+UUDF:<tid>,<rssi>,<az>,<el>,...` (csv-parsed after
+  the prefix; quoted fields like `anchor_id` are handled correctly). A
+  related `+UUDFP:` (raw payload) event type is correctly ignored — it
+  doesn't match the `+UUDF:` prefix. Unrecognized/malformed lines are
+  skipped, not fatal.
+- **Buffer + average**: the tag sends far more frames than the display
+  needs, so readings are buffered per tid and the average (not latest) is
+  emitted from `poll()` once every `SERIAL_REFRESH_RATE` seconds.
+- Sign conventions already match the hardware as-is, no flipping needed:
+  +azimuth = right, +elevation = up, both feed straight into
+  `az_el_to_screen()` which saturates out-of-frame values.
 
 ## Config knobs (`config.py`)
 
@@ -176,8 +192,10 @@ Motion: `SWEEP_SPEED`, `TRAIL_FADE` (phosphor tail length), `BLIP_DECAY`.
 Mapping: `FOV_AZ_DEG`, `FOV_EL_DEG`. Heat mask: `RSSI_HEAT_RANGE_DB`,
 `MASK_MIN_RADIUS`, `MASK_MAX_RADIUS`. Status box: `COL_STATUS_TEST`,
 `COL_STATUS_STANDBY`, `COL_STATUS_CONNECTED`. Quit button:
-`QUIT_BUTTON_SIZE`. Runtime: `FULLSCREEN`, `TARGET_FPS`, `MODE`,
-`SERIAL_PORT`, `SERIAL_BAUD`.
+`QUIT_BUTTON_SIZE`. Sound: `SOUND_ENABLED`, `SOUND_FILE`, `SOUND_VOLUME`.
+Serial: `SERIAL_PORT`, `SERIAL_PORT_INDEX`, `SERIAL_BAUD`,
+`SERIAL_RECONNECT_INTERVAL`, `SERIAL_REFRESH_RATE`. Runtime: `FULLSCREEN`,
+`TARGET_FPS`, `MODE`.
 
 ## Conventions
 
@@ -187,9 +205,8 @@ Mapping: `FOV_AZ_DEG`, `FOV_EL_DEG`. Heat mask: `RSSI_HEAT_RANGE_DB`,
 
 ## TODO / roadmap
 
-- [ ] Implement the `SerialSource.poll()` frame protocol (port-open/status
-      tracking is already done, see "Plugging in real data").
-- [ ] EMA smoothing for RSSI (and az/el, if noisy) in `SerialSource` itself.
+- [ ] EMA smoothing for RSSI (and az/el, if noisy) in `SerialSource`, if the
+      buffered average per `SERIAL_REFRESH_RATE` window isn't smooth enough.
 - [ ] Touch input: tap a blip to pin/inspect it (on-screen quit is done).
 - [ ] Optional **polar** display mode (range rings + rotating radial sweep) as
       an alternative to the linear grid — swap `geometry.py`, add a mode flag.
