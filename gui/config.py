@@ -28,7 +28,12 @@ SERIAL_PORT = None
 SERIAL_PORT_INDEX = 2               # 0-based; 2 = third, when auto-detecting
 SERIAL_BAUD = 115200
 SERIAL_RECONNECT_INTERVAL = 1.0     # seconds between (re)connect attempts while down
-SERIAL_REFRESH_RATE = 1.0           # seconds between averaged readings from the buffer
+# Position filter: each tag's az/el/RSSI is a MOVING average over the last
+# SERIAL_AVG_WINDOW seconds of readings, recomputed and emitted every
+# SERIAL_REFRESH_RATE seconds. Shorter window = less smearing/lag on a
+# moving tag but more jitter; longer = smoother but slower to follow.
+SERIAL_AVG_WINDOW = 0.5             # seconds of readings in the moving average
+SERIAL_REFRESH_RATE = 0.1           # seconds between averaged readings emitted
 
 # --- grid layout -----------------------------------------------------------
 GRID_MARGIN = 24        # px border between the grid and the screen edge

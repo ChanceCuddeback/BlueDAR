@@ -197,9 +197,13 @@ Fully working against the real u-blox ANT-B10 anchor:
   `build.ps1 -Name`) carry it there as zero-padded ASCII; `tag_label()`
   decodes it ("424C55450000" -> "BLUE") before it becomes the target key and
   on-screen label. MAC-based IDs (first byte >= 0xC0) stay hex.
-- **Buffer + average**: the tag sends far more frames than the display
-  needs, so readings are buffered per tid and the average (not latest) is
-  emitted from `poll()` once every `SERIAL_REFRESH_RATE` seconds.
+- **Moving average**: each tid keeps a time window (`deque`) of its
+  readings from the last `SERIAL_AVG_WINDOW` s (0.5); `poll()` emits each
+  tid's mean over its window every `SERIAL_REFRESH_RATE` s (0.1). Readings
+  slide out as they age (no batch reset), so a tag moving at a steady rate
+  lags by about half the window (~0.25 s) instead of being smeared across 1 s
+  batches. A tid whose window empties stops being emitted, so it still ages
+  out via `TARGET_MAX_AGE` pruning. Tune the window for smoothness vs lag.
 - Sign conventions already match the hardware as-is, no flipping needed:
   +azimuth = right, +elevation = up, both feed straight into
   `az_el_to_screen()` which saturates out-of-frame values.
@@ -215,7 +219,7 @@ Mapping: `FOV_AZ_DEG`, `FOV_EL_DEG`. Heat mask: `RSSI_HEAT_RANGE_DB`,
 Tag filter: `COL_SELECTED`, `UI_FONT_SIZE`, `TAGS_BUTTON_W/H`, `TAG_ROW_H`,
 `TAG_COL_W`, `UI_TAP_DEBOUNCE`.
 Serial: `SERIAL_PORT`, `SERIAL_PORT_INDEX`, `SERIAL_BAUD`,
-`SERIAL_RECONNECT_INTERVAL`, `SERIAL_REFRESH_RATE`. Runtime: `FULLSCREEN`,
+`SERIAL_RECONNECT_INTERVAL`, `SERIAL_AVG_WINDOW`, `SERIAL_REFRESH_RATE`. Runtime: `FULLSCREEN`,
 `TARGET_FPS`, `MODE`.
 
 ## Conventions
@@ -226,14 +230,8 @@ Serial: `SERIAL_PORT`, `SERIAL_PORT_INDEX`, `SERIAL_BAUD`,
 
 ## TODO / roadmap
 
-- [ ] **Rolling-average position filter** (requested). Today
-      `SerialSource` collects each tag's readings for `SERIAL_REFRESH_RATE`
-      (1 s), emits their mean, then clears the buffer: a 1 s block average
-      that lags and smears a moving tag. Replace it with a sliding window
-      per tid (e.g. a `deque` of the last N readings or last T seconds)
-      averaged and emitted on every poll/short interval.
 - [ ] EMA smoothing for RSSI (and az/el, if noisy) in `SerialSource`, if the
-      buffered average per `SERIAL_REFRESH_RATE` window isn't smooth enough.
+      `SERIAL_AVG_WINDOW` moving average isn't smooth enough.
 - [ ] Touch input: tap a blip to pin/inspect it (on-screen quit is done).
 - [ ] Optional **polar** display mode (range rings + rotating radial sweep) as
       an alternative to the linear grid — swap `geometry.py`, add a mode flag.

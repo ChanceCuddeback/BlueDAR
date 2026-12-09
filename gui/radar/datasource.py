@@ -12,6 +12,7 @@ SerialSource reads the real anchor/tag link (a u-blox ANT-B10 anchor + BLE
 """
 
 import abc
+import collections
 import csv
 import math
 import random
@@ -23,6 +24,7 @@ from serial.tools import list_ports
 
 from config import (
     SERIAL_PORT_INDEX, SERIAL_RECONNECT_INTERVAL, SERIAL_REFRESH_RATE,
+    SERIAL_AVG_WINDOW,
 )
 
 
@@ -119,9 +121,13 @@ class SerialSource(DataSource):
         +UUDF:<tid>,<rssi>,<azimuth>,<elevation>,<unused>,<channel>,
               <anchor_id>,<user_str>,<timestamp_ms>,<event_counter>
 
-    The tag sends far more of these than the display needs, so readings are
-    buffered per tid and averaged, with the average for each tid emitted
-    from poll() once every SERIAL_REFRESH_RATE seconds (not on every call).
+    The anchor sends far more of these than the display needs, and single
+    readings are noisy, so each tid keeps a moving window of its readings
+    from the last SERIAL_AVG_WINDOW seconds. Every SERIAL_REFRESH_RATE
+    seconds poll() emits each tid's mean over its window. Old readings
+    slide out as new ones arrive (no batch reset), so a moving tag is
+    tracked without the lag and smear of averaging whole batches. A tid
+    whose window has emptied is not emitted, so it ages out and is pruned.
     """
 
     def __init__(self, port=None, baud=115200):
@@ -130,7 +136,7 @@ class SerialSource(DataSource):
         self._serial = None
         self._last_attempt = 0.0
         self._line_buf = ""             # partial line, carried across polls
-        self._readings = {}             # tid -> [(az, el, rssi), ...] since last flush
+        self._readings = {}             # tid -> deque[(t, az, el, rssi)] within the window
         self._last_flush = time.time()
         self._try_connect()
 
@@ -198,18 +204,25 @@ class SerialSource(DataSource):
             elevation = float(fields[3])
         except (StopIteration, ValueError, IndexError):
             return
-        self._readings.setdefault(tid, []).append((azimuth, elevation, rssi))
+        self._readings.setdefault(tid, collections.deque()).append(
+            (time.time(), azimuth, elevation, rssi))
 
     def _flush(self):
-        """Average buffered readings per tid and clear the buffer."""
+        """Moving average per tid over the last SERIAL_AVG_WINDOW seconds."""
+        cutoff = time.time() - SERIAL_AVG_WINDOW
         out = []
-        for tid, readings in self._readings.items():
-            n = len(readings)
-            az = sum(r[0] for r in readings) / n
-            el = sum(r[1] for r in readings) / n
-            rssi = sum(r[2] for r in readings) / n
+        for tid in list(self._readings):
+            window = self._readings[tid]
+            while window and window[0][0] < cutoff:
+                window.popleft()
+            if not window:
+                del self._readings[tid]
+                continue
+            n = len(window)
+            az = sum(r[1] for r in window) / n
+            el = sum(r[2] for r in window) / n
+            rssi = sum(r[3] for r in window) / n
             out.append((tid, az, el, rssi))
-        self._readings.clear()
         return out
 
 
