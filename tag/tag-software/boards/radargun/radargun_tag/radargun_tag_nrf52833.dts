@@ -18,18 +18,20 @@
 		zephyr,code-partition = &slot0_partition;
 	};
 
-	leds {
-		compatible = "gpio-leds";
+	pwmleds {
+		compatible = "pwm-leds";
 
-		led0: led_0 {
-			/* NINA GPIO_1 / P0.13 -> R1 1k -> red LED1 -> GND */
-			gpios = <&gpio0 13 GPIO_ACTIVE_HIGH>;
+		/* NINA GPIO_1 / P0.13 -> R1 1k -> red LED1 -> GND (active high).
+		 * 10 kHz: fast enough to dim even a 10 ms blink smoothly.
+		 */
+		pwm_led0: pwm_led_0 {
+			pwms = <&pwm0 0 PWM_USEC(100) PWM_POLARITY_NORMAL>;
 			label = "Red debug LED";
 		};
 	};
 
 	aliases {
-		led0 = &led0;
+		pwm-led0 = &pwm_led0;
 		watchdog0 = &wdt0;
 	};
 };
@@ -56,6 +58,13 @@
 	status = "okay";
 };
 
+&pwm0 {
+	status = "okay";
+	pinctrl-0 = <&pwm0_default>;
+	pinctrl-1 = <&pwm0_sleep>;
+	pinctrl-names = "default", "sleep";
+};
+
 /* AT host on edge pads J2.3 (TX) / J2.4 (RX), 115200 8N1, VCC logic level. */
 &uart0 {
 	compatible = "nordic,nrf-uarte";
@@ -66,10 +75,7 @@
 	pinctrl-names = "default", "sleep";
 };
 
-/*
- * No bootloader: the app runs from 0x0. The last 16 KiB holds NVS
- * (TX power and periodic advertising interval).
- */
+/* No bootloader and no settings storage: the app owns all 512 KiB from 0x0. */
 &flash0 {
 	partitions {
 		compatible = "fixed-partitions";
@@ -78,12 +84,7 @@
 
 		slot0_partition: partition@0 {
 			label = "image-0";
-			reg = <0x00000000 0x7c000>;
-		};
-
-		storage_partition: partition@7c000 {
-			label = "storage";
-			reg = <0x0007c000 0x00004000>;
+			reg = <0x00000000 0x80000>;
 		};
 	};
 };

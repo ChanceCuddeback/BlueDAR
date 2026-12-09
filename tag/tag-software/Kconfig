@@ -1,24 +1,34 @@
 # RadarGun AoA tag application options.
+#
+# The values that matter day to day come from tag.yaml (see
+# scripts/gen_tag_config.py), which overrides the defaults below.
 
 menu "RadarGun tag"
+
+config TAG_NAME
+	string "Name shown on the radar (0-6 characters)"
+	default ""
+	help
+	  Sent as ASCII in the Eddystone-UID instance ID, which the anchor
+	  reports as the tag ID. Empty: the instance ID is the tag's BLE
+	  address, as on the C209.
 
 config TAG_EDDYSTONE_NAMESPACE
 	string "Eddystone-UID namespace (exactly 10 characters)"
 	default "NINA-B4TAG"
 	help
-	  Namespace placed in the Eddystone-UID frame of the extended
-	  advertisement. Kept the same as the C209 so u-locateEmbed treats
-	  this tag like a C209. The instance ID is the tag's BLE address.
+	  u-locateEmbed only tracks this namespace by default, so it is
+	  kept the same as the C209.
+
+config TAG_TX_POWER_DBM
+	int "TX power (dBm)"
+	default 4
+	range -40 8
 
 config TAG_PER_ADV_INT_MS
-	int "Default periodic advertising interval (ms)"
+	int "Periodic advertising (CTE) interval (ms)"
 	default 100
 	range 8 10000
-	help
-	  How often the CTE-carrying periodic advertisement is sent. This is
-	  the main power/update-rate trade-off (C209 figures: 50 ms ~153 uA,
-	  100 ms ~92 uA, 250 ms ~56 uA, 1000 ms ~38 uA). Can be changed at
-	  run time with AT+ADVINT=<ms>, which is saved to flash.
 
 config TAG_EXT_ADV_INT_MS_MIN
 	int "Minimum extended advertising interval (ms)"
@@ -26,20 +36,27 @@ config TAG_EXT_ADV_INT_MS_MIN
 	range 20 10000
 	help
 	  How often the extended advertisement (which tells the anchor how
-	  to sync to the periodic train) is sent. Longer saves power but
-	  makes the anchor slower to pick the tag up.
+	  to sync to the periodic train) is sent.
 
 config TAG_EXT_ADV_INT_MS_MAX
 	int "Maximum extended advertising interval (ms)"
 	default 300
 	range TAG_EXT_ADV_INT_MS_MIN 10000
 
-config TAG_DEFAULT_TX_POWER_DBM
-	int "Default TX power (dBm)"
-	default 4
-	range -40 8
-	help
-	  Used until AT+TXPWR=<dBm> stores a different value.
+config TAG_LED_BRIGHTNESS_PCT
+	int "LED brightness (%), 0 = off"
+	default 50
+	range 0 100
+
+config TAG_LED_BLINK_INTERVAL_MS
+	int "Heartbeat blink interval (ms), 0 = no heartbeat"
+	default 5000
+	range 0 60000
+
+config TAG_LED_BLINK_ON_MS
+	int "Heartbeat blink length (ms)"
+	default 10
+	range 1 60000
 
 config TAG_ADV_RESTART_INTERVAL_S
 	int "Restart advertising every N seconds (0 = never)"
@@ -48,20 +65,9 @@ config TAG_ADV_RESTART_INTERVAL_S
 	  Restarting with a random delay shifts the tag's advertising
 	  timing so two tags that collide do not keep colliding.
 
-config TAG_HEARTBEAT_LED
-	bool "Blink the LED while advertising"
-	default y
-	help
-	  10 ms flash of the red LED every 5 s while advertising
-	  (~2 uA average).
-
 config TAG_AT_UART_WINDOW_S
 	int "AT command window after boot (s)"
 	default 10
-	help
-	  The UART accepts AT commands for this long after boot and is
-	  then powered down. A valid command in the window keeps it on
-	  until reset.
 
 endmenu
 

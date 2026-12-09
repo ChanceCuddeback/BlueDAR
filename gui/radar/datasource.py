@@ -75,6 +75,27 @@ class SimulatedSource(DataSource):
         return "test"
 
 
+def tag_label(tid):
+    """Turn an anchor tag ID into the label shown on the radar.
+
+    The anchor reports the tag's 6-byte Eddystone instance ID as 12 hex
+    digits. RadarGun tags built with a name (tag.yaml / build.ps1 -Name) put
+    that name there as ASCII, zero-padded: "424C55450000" -> "BLUE". Anything
+    else is shown as-is. MAC-based IDs stay hex: a random static address
+    starts with a byte >= 0xC0, which is never printable ASCII.
+    """
+    try:
+        raw = bytes.fromhex(tid)
+    except ValueError:
+        return tid
+    if len(raw) != 6:
+        return tid
+    text = raw.rstrip(b"\x00")
+    if text and all(0x21 <= b <= 0x7E for b in text):
+        return text.decode("ascii")
+    return tid
+
+
 def _natural_sort_key(device):
     """Sort "COM9" before "COM10", and "/dev/ttyUSB2" before ".../ttyUSB10"."""
     m = re.search(r"(\d+)$", device)
@@ -171,7 +192,7 @@ class SerialSource(DataSource):
             return
         try:
             fields = next(csv.reader([line[len("+UUDF:"):]]))
-            tid = fields[0]
+            tid = tag_label(fields[0])
             rssi = float(fields[1])
             azimuth = float(fields[2])
             elevation = float(fields[3])

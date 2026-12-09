@@ -2,7 +2,8 @@
  * Copyright 2021 u-blox (original c209-aoa-tag at_host.c), Apache-2.0.
  * Modified for the RadarGun tag: interrupt-driven UART instead of the async
  * rx-disable/re-enable cycle, sensor test and AT-over-NUS removed,
- * AT+ADVINT persisted, AT+ADVINT? / AT+ADVENABLE? added.
+ * AT+ADVINT? / AT+ADVENABLE? / AT+NAME? added. Settings changed here last
+ * until reset; the build-time values come from tag.yaml.
  */
 #include <errno.h>
 #include <stdio.h>
@@ -18,7 +19,6 @@
 #include <zephyr/logging/log.h>
 #include <app_version.h>
 #include "at_host.h"
-#include "storage.h"
 #include "tag_adv.h"
 
 LOG_MODULE_REGISTER(at_host, CONFIG_TAG_LOG_LEVEL);
@@ -113,25 +113,24 @@ static bool handle_command(const char *cmd)
 		send(out);
 	} else if (strncmp(cmd, "AT+TXPWR=", 9) == 0) {
 		if (!parse_long(&cmd[9], &v) || !valid_tx_power(v) ||
-		    storage_set_tx_power((int8_t)v) != 0 || tag_adv_set_tx_power((int8_t)v) != 0) {
+		    tag_adv_set_tx_power((int8_t)v) != 0) {
 			send(ERROR_STR);
 			return false;
 		}
 		send(OK_STR);
 	} else if (strcmp(cmd, "AT+TXPWR?") == 0) {
-		snprintf(out, sizeof(out), "\r\n+TXPWR:%d\r\nOK\r\n", storage_get_tx_power());
+		snprintf(out, sizeof(out), "\r\n+TXPWR:%d\r\nOK\r\n", tag_adv_get_tx_power());
 		send(out);
 	} else if (strncmp(cmd, "AT+ADVINT=", 10) == 0) {
 		if (!parse_long(&cmd[10], &v) || v < TAG_PER_ADV_INT_MS_MIN ||
-		    v > TAG_PER_ADV_INT_MS_MAX || tag_adv_set_per_interval((uint16_t)v) != 0 ||
-		    storage_set_per_adv_int_ms((uint16_t)v) != 0) {
+		    v > TAG_PER_ADV_INT_MS_MAX || tag_adv_set_per_interval((uint16_t)v) != 0) {
 			send(ERROR_STR);
 			return false;
 		}
 		send(OK_STR);
 	} else if (strcmp(cmd, "AT+ADVINT?") == 0) {
 		snprintf(out, sizeof(out), "\r\n+ADVINT:%u\r\nOK\r\n",
-			 storage_get_per_adv_int_ms());
+			 tag_adv_get_per_interval());
 		send(out);
 	} else if (strncmp(cmd, "AT+ADVENABLE=", 13) == 0) {
 		if (!parse_long(&cmd[13], &v) || (v != 0 && v != 1) ||
@@ -142,6 +141,9 @@ static bool handle_command(const char *cmd)
 		send(OK_STR);
 	} else if (strcmp(cmd, "AT+ADVENABLE?") == 0) {
 		snprintf(out, sizeof(out), "\r\n+ADVENABLE:%d\r\nOK\r\n", tag_adv_is_running());
+		send(out);
+	} else if (strcmp(cmd, "AT+NAME?") == 0) {
+		snprintf(out, sizeof(out), "\r\n+NAME:\"%s\"\r\nOK\r\n", CONFIG_TAG_NAME);
 		send(out);
 	} else if (strcmp(cmd, "AT+CPWROFF") == 0) {
 		send(OK_STR);

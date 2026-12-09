@@ -1,6 +1,6 @@
 .vscode
 .claude
-scripts
+/scripts
 CLAUDE.md
 gui/run.sh
 gui/CLAUDE.md

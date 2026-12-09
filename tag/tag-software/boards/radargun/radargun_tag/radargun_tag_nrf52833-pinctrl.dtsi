@@ -24,3 +24,19 @@
 		};
 	};
 };
+
+/* Debug LED (NINA GPIO_1 / P0.13) driven by PWM for brightness control. */
+&pinctrl {
+	pwm0_default: pwm0_default {
+		group1 {
+			psels = <NRF_PSEL(PWM_OUT0, 0, 13)>;
+		};
+	};
+
+	pwm0_sleep: pwm0_sleep {
+		group1 {
+			psels = <NRF_PSEL(PWM_OUT0, 0, 13)>;
+			low-power-enable;
+		};
+	};
+};

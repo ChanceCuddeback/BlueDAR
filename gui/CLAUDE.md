@@ -178,6 +178,11 @@ Fully working against the real u-blox ANT-B10 anchor:
   related `+UUDFP:` (raw payload) event type is correctly ignored — it
   doesn't match the `+UUDF:` prefix. Unrecognized/malformed lines are
   skipped, not fatal.
+- **Tag names**: `tid` is the tag's 6-byte Eddystone instance ID in hex.
+  RadarGun tags built with a name (`tag/tag-software/tag.yaml` or
+  `build.ps1 -Name`) carry it there as zero-padded ASCII; `tag_label()`
+  decodes it ("424C55450000" -> "BLUE") before it becomes the target key and
+  on-screen label. MAC-based IDs (first byte >= 0xC0) stay hex.
 - **Buffer + average**: the tag sends far more frames than the display
   needs, so readings are buffered per tid and the average (not latest) is
   emitted from `poll()` once every `SERIAL_REFRESH_RATE` seconds.

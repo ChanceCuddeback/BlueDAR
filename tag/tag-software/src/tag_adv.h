@@ -28,4 +28,8 @@ int tag_adv_set_per_interval(uint16_t ms);
 /* Change TX power (and the Eddystone TX power field) on the fly. */
 int tag_adv_set_tx_power(int8_t dbm);
 
+/* Current values (build-time defaults until changed over AT). */
+int8_t tag_adv_get_tx_power(void);
+uint16_t tag_adv_get_per_interval(void);
+
 #endif

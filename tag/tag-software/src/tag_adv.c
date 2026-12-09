@@ -2,7 +2,8 @@
  * Copyright 2021 u-blox (original c209-aoa-tag bt_adv.c), Apache-2.0.
  * Modified for the RadarGun tag: Zephyr 4.x / SoftDevice Controller APIs,
  * no NUS (no connectable legacy advertising), no periodic adv payload,
- * TX power applied per advertising set, locking for AT-host callers.
+ * TX power applied per advertising set, locking for AT-host callers,
+ * instance ID can carry a build-time name (CONFIG_TAG_NAME).
  */
 #include <string.h>
 #include <zephyr/kernel.h>
@@ -63,6 +64,8 @@ static const struct bt_df_adv_cte_tx_param cte_params = {
 
 static struct bt_le_ext_adv *adv_set;
 static bool running;
+static int8_t cur_tx_power;
+static uint16_t cur_per_int_ms;
 static K_MUTEX_DEFINE(lock);
 
 static int set_per_param(uint16_t ms)
@@ -160,6 +163,7 @@ int tag_adv_init(const uint8_t instance_id[TAG_INSTANCE_ID_LEN], int8_t tx_power
 	       TAG_NAMESPACE_LEN);
 	memcpy(&eddystone_uid[EDDY_OFF_INSTANCE], instance_id, TAG_INSTANCE_ID_LEN);
 	eddystone_uid[EDDY_OFF_TX_POWER] = (uint8_t)tx_power_dbm;
+	cur_tx_power = tx_power_dbm;
 
 	err = bt_le_ext_adv_create(&ext_adv_param, NULL, &adv_set);
 	if (err) {
@@ -186,6 +190,7 @@ int tag_adv_init(const uint8_t instance_id[TAG_INSTANCE_ID_LEN], int8_t tx_power
 		LOG_ERR("periodic adv param failed: %d", err);
 		return err;
 	}
+	cur_per_int_ms = per_adv_int_ms;
 	err = bt_df_adv_cte_tx_enable(adv_set);
 	if (err) {
 		LOG_ERR("CTE enable failed: %d", err);
@@ -234,6 +239,8 @@ int tag_adv_set_per_interval(uint16_t ms)
 
 	if (err) {
 		LOG_ERR("periodic adv param failed: %d", err);
+	} else {
+		cur_per_int_ms = ms;
 	}
 	if (was_running) {
 		int start_err = start_locked();
@@ -251,8 +258,19 @@ int tag_adv_set_tx_power(int8_t dbm)
 
 	if (!err) {
 		eddystone_uid[EDDY_OFF_TX_POWER] = (uint8_t)dbm;
+		cur_tx_power = dbm;
 		err = bt_le_ext_adv_set_data(adv_set, ad, ARRAY_SIZE(ad), NULL, 0);
 	}
 	k_mutex_unlock(&lock);
 	return err;
+}
+
+int8_t tag_adv_get_tx_power(void)
+{
+	return cur_tx_power;
+}
+
+uint16_t tag_adv_get_per_interval(void)
+{
+	return cur_per_int_ms;
 }

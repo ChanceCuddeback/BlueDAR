@@ -1,0 +1,29 @@
+# RadarGun tag settings. These are compiled into the firmware at build
+# time: change them, rebuild, reflash. Nothing here is stored on the tag.
+#
+# Build with another file:  .\scripts\build.ps1 -Config my-tag.yaml
+# Override just the name:   .\scripts\build.ps1 -Name BLUE
+
+# Label shown next to the tag's blip on the radar. 1-6 characters from
+# A-Z a-z 0-9 _ . -  (the anchor's tag ID is 6 bytes). Leave empty to use the
+# tag's Bluetooth MAC address (12 hex digits). Give every tag a different
+# name: the anchor treats two tags with the same name as one tag.
+name: ""
+
+transmit:
+  # Radio power in dBm. One of: -40 -20 -16 -12 -8 -4 0 2 3 4 5 6 7 8.
+  # Higher reaches further and draws more current from the coin cell.
+  power_dbm: 4
+  # How often the tag sends a direction-finding packet, in ms
+  # (100 ms = 10 per second). Range 8-10000. This sets how quickly the radar
+  # updates and is the main battery-life setting. C209 figures: 50 ms ~153 uA,
+  # 100 ms ~92 uA, 250 ms ~56 uA, 1000 ms ~38 uA.
+  interval_ms: 100
+
+led:
+  # LED brightness, 0-100 %. 0 turns the LED off completely.
+  brightness_percent: 50
+  # Time between heartbeat blinks while transmitting, in ms. 0 = no heartbeat.
+  blink_interval_ms: 5000
+  # Length of each blink, in ms. Must be shorter than blink_interval_ms.
+  blink_on_ms: 10
