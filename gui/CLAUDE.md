@@ -93,6 +93,8 @@ radar/
   geometry.py        # azimuth+elevation -> (x,y) pixels, saturating out-of-frame
   target.py          # Target dataclass + TargetManager (sweep-commit model, heat)
   datasource.py      # DataSource ABC, SimulatedSource, SerialSource (+UUDF: parsing), UDP stub
+  selection.py       # TagSelection: which tags are shown/beep (pure logic, no Pygame)
+  tag_menu.py        # TagMenu: TAGS button + touch tag list (bottom-left)
   display.py         # RadarDisplay: grid, phosphor sweep, blips, hot/cold mask, HUD/status
   audio.py           # CommitSound: plays assets/beep.mp3 on each Target.commit()
 assets/
@@ -151,8 +153,20 @@ pass. `Target.heat` is read live every frame regardless of commit state.
   `pygame.MOUSEBUTTONDOWN` events — the resistive touch panel surfaces taps
   as ordinary mouse clicks under X11, no separate touch-event handling
   needed.
+- **Tag filter** (`radar/selection.py`, `radar/tag_menu.py`): the TAGS
+  button (bottom-left) opens a panel of big rows, one per tag discovered
+  this session (names only) plus ALL (clears the selection). Rules:
+  nothing selected (default) = every tag shown, **no beeps**; once tags are
+  selected, only they are shown (in `COL_SELECTED`) and only they beep.
+  Tags discovered after a selection start unselected (hidden). The
+  selection is keyed by tag name and outlives pruning, so a selected tag
+  that drops out and returns is still selected. Tags not currently
+  tracked are dimmed in the list. Taps go to the menu first
+  (`TagMenu.handle_tap`); taps within `UI_TAP_DEBOUNCE` are ignored for
+  the jittery resistive panel. The list holds 17 tags + ALL; beyond that
+  the last cell shows "+N more" (ALL still clears everything).
 - **Commit sound** (`radar/audio.py`): `CommitSound.play()` is called
-  alongside every `Target.commit()` in `main.py`'s loop — one beep per blip
+  alongside a `Target.commit()` in `main.py`'s loop **for selected tags only** — one beep per blip
   update, not per frame, so simultaneous commits layer naturally across
   pygame's mixer channels. Loading/playback failures (no audio device, file
   missing) are caught and logged once; `play()` then just becomes a no-op
@@ -198,6 +212,8 @@ Mapping: `FOV_AZ_DEG`, `FOV_EL_DEG`. Heat mask: `RSSI_HEAT_RANGE_DB`,
 `MASK_MIN_RADIUS`, `MASK_MAX_RADIUS`. Status box: `COL_STATUS_TEST`,
 `COL_STATUS_STANDBY`, `COL_STATUS_CONNECTED`. Quit button:
 `QUIT_BUTTON_SIZE`. Sound: `SOUND_ENABLED`, `SOUND_FILE`, `SOUND_VOLUME`.
+Tag filter: `COL_SELECTED`, `UI_FONT_SIZE`, `TAGS_BUTTON_W/H`, `TAG_ROW_H`,
+`TAG_COL_W`, `UI_TAP_DEBOUNCE`.
 Serial: `SERIAL_PORT`, `SERIAL_PORT_INDEX`, `SERIAL_BAUD`,
 `SERIAL_RECONNECT_INTERVAL`, `SERIAL_REFRESH_RATE`. Runtime: `FULLSCREEN`,
 `TARGET_FPS`, `MODE`.
@@ -210,6 +226,12 @@ Serial: `SERIAL_PORT`, `SERIAL_PORT_INDEX`, `SERIAL_BAUD`,
 
 ## TODO / roadmap
 
+- [ ] **Rolling-average position filter** (requested). Today
+      `SerialSource` collects each tag's readings for `SERIAL_REFRESH_RATE`
+      (1 s), emits their mean, then clears the buffer: a 1 s block average
+      that lags and smears a moving tag. Replace it with a sliding window
+      per tid (e.g. a `deque` of the last N readings or last T seconds)
+      averaged and emitted on every poll/short interval.
 - [ ] EMA smoothing for RSSI (and az/el, if noisy) in `SerialSource`, if the
       buffered average per `SERIAL_REFRESH_RATE` window isn't smooth enough.
 - [ ] Touch input: tap a blip to pin/inspect it (on-screen quit is done).

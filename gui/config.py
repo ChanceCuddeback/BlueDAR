@@ -79,6 +79,18 @@ COL_STATUS_CONNECTED = (120, 255, 160) # bright green -- live serial link
 # way to close the app there; Esc/Q still work too when a keyboard is handy.
 QUIT_BUTTON_SIZE = 44   # px, square touch target, bottom-right corner
 
+# --- tag filter ("TAGS" dropdown, bottom-left) --------------------------
+# Choose which discovered tags are shown. Nothing selected (the default)
+# shows every tag and never beeps; once tags are selected, only they are
+# shown and only they beep. See radar/selection.py and radar/tag_menu.py.
+COL_SELECTED = (60, 220, 255)   # cyan: selected tags' blips, labels and rows
+UI_FONT_SIZE = 18       # menu text; falls back ~5 px smaller if a name won't fit
+TAGS_BUTTON_W = 84      # px, TAGS button (bottom-left corner)
+TAGS_BUTTON_H = 44
+TAG_ROW_H = 40          # px, height of each tag row -- big for a resistive panel
+TAG_COL_W = 140         # px, width of each column of rows
+UI_TAP_DEBOUNCE = 0.25  # s, ignore repeat taps this soon after the last one
+
 # --- commit sound --------------------------------------------------------
 # Plays once each time a blip is committed (the sweep crosses a target and
 # snaps it to its live position -- see Target.commit()). If there's no

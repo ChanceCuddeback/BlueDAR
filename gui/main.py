@@ -10,7 +10,9 @@ Pulls readings from a data source, advances the strobe, commits any target
 the strobe crossed, then draws the frame.
 
 Keys: Esc or Q to quit. On the touchscreen (no keyboard), tap the "X"
-button in the bottom-right corner instead.
+button in the bottom-right corner instead. The TAGS button (bottom-left)
+opens the tag filter: nothing selected shows every tag silently; selecting
+tags shows only those and beeps for them.
 """
 
 import argparse
@@ -20,6 +22,8 @@ import pygame
 import config
 from radar.audio import CommitSound
 from radar.display import RadarDisplay
+from radar.selection import TagSelection
+from radar.tag_menu import TagMenu
 from radar.target import TargetManager
 from radar.datasource import SimulatedSource, SerialSource
 
@@ -69,6 +73,8 @@ def main():
     radar = RadarDisplay(screen)
     targets = TargetManager()
     commit_sound = CommitSound()
+    selection = TagSelection()
+    tag_menu = TagMenu(*screen.get_size())
 
     running = True
     while running:
@@ -81,27 +87,35 @@ def main():
                     pygame.K_ESCAPE, pygame.K_q):
                 running = False
             elif event.type == pygame.MOUSEBUTTONDOWN:
+                if tag_menu.handle_tap(event.pos, selection):
+                    continue
                 if radar.quit_button_hit(event.pos):
                     running = False
 
         # 1) pull fresh readings into the target buffer
         for tid, az, el, rssi in source.poll():
             targets.update_target(tid, az, el, rssi)
+            selection.observe(tid)
 
-        # 2) advance the strobe; commit any target it crossed this frame
+        # 2) advance the strobe; commit any target it crossed this frame.
+        #    Only selected tags beep (none do while nothing is selected).
         radar.update_sweep(dt)
         for t in targets.targets():
             _, live_y = t.live_xy()
             if radar.crossed(live_y):
                 t.commit()
-                commit_sound.play()
+                if selection.should_beep(t.tid):
+                    commit_sound.play()
 
         # 3) decay + prune
         targets.decay(dt, config.BLIP_DECAY)
         targets.prune(config.TARGET_MAX_AGE)
 
-        # 4) draw
-        radar.render(targets.targets(), source.status())
+        # 4) draw: only the tags the filter lets through, then the menu on top
+        current = targets.targets()
+        visible = [t for t in current if selection.is_visible(t.tid)]
+        radar.render(visible, source.status(), selection.is_selected)
+        tag_menu.draw(screen, selection, {t.tid for t in current})
         pygame.display.flip()
 
     pygame.quit()

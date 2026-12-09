@@ -18,7 +18,7 @@ from config import (
     GRID_MARGIN, GRID_DIVS_X, GRID_DIVS_Y, FONT_SIZE,
     SWEEP_SPEED, TRAIL_FADE, FOV_AZ_DEG, FOV_EL_DEG,
     MASK_MIN_RADIUS, MASK_MAX_RADIUS, QUIT_BUTTON_SIZE,
-    COL_BG, COL_GRID, COL_GRID_DIM, COL_BLIP, COL_SWEEP, COL_TEXT,
+    COL_BG, COL_GRID, COL_GRID_DIM, COL_BLIP, COL_SWEEP, COL_TEXT, COL_SELECTED,
     COL_STATUS_TEST, COL_STATUS_STANDBY, COL_STATUS_CONNECTED,
 )
 
@@ -107,7 +107,9 @@ class RadarDisplay:
         return lo <= target_y <= hi
 
     # --- render ------------------------------------------------------------
-    def render(self, targets, status):
+    def render(self, targets, status, is_selected=lambda tid: False):
+        """Draw one frame. `targets` are the ones to show; selected ones
+        (per `is_selected(tid)`) are drawn in COL_SELECTED."""
         # 1) phosphor decay: subtract a little from every channel (incl. alpha)
         self.trail.fill(
             (TRAIL_FADE, TRAIL_FADE, TRAIL_FADE, TRAIL_FADE),
@@ -131,7 +133,7 @@ class RadarDisplay:
         # 4) blips
         for t in targets:
             if t.committed and t.brightness > 0.01:
-                self._draw_blip(t)
+                self._draw_blip(t, COL_SELECTED if is_selected(t.tid) else COL_BLIP)
 
         # 5) HUD
         self._draw_hud()
@@ -142,10 +144,10 @@ class RadarDisplay:
         """True if `pos` (a mouse/touch event position) hit the quit button."""
         return self.quit_rect.collidepoint(pos)
 
-    def _draw_blip(self, t):
+    def _draw_blip(self, t, base):
         b = t.brightness
         x, y = int(t.disp_x), int(t.disp_y)
-        col = (int(COL_BLIP[0] * b), int(COL_BLIP[1] * b), int(COL_BLIP[2] * b))
+        col = (int(base[0] * b), int(base[1] * b), int(base[2] * b))
 
         # tunnel-vision "hot/cold" reveal mask: tight and dim at baseline,
         # widening and brightening as the live RSSI improves relative to
@@ -154,8 +156,8 @@ class RadarDisplay:
         r = int(MASK_MIN_RADIUS + heat * (MASK_MAX_RADIUS - MASK_MIN_RADIUS))
         halo = pygame.Surface((r * 2, r * 2), pygame.SRCALPHA)
         ga = int((60 + 90 * heat) * b)
-        pygame.draw.circle(halo, (*COL_BLIP, ga), (r, r), r)
-        pygame.draw.circle(halo, (*COL_BLIP, min(255, ga + 60)), (r, r), max(2, r // 2))
+        pygame.draw.circle(halo, (*base, ga), (r, r), r)
+        pygame.draw.circle(halo, (*base, min(255, ga + 60)), (r, r), max(2, r // 2))
         self.screen.blit(halo, (x - r, y - r))
 
         pygame.draw.circle(self.screen, col, (x, y), 3)
