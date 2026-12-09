@@ -1,0 +1,6 @@
+board:
+  name: radargun_tag
+  full_name: RadarGun AoA tag (NINA-B406)
+  vendor: radargun
+  socs:
+  - name: nrf52833

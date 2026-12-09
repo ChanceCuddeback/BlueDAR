@@ -3,7 +3,9 @@
 A cut-down custom tag based on the u-blox C209 (XPLR-AOA-3), meant to be as
 small as one CR2032 cell allows. It runs a trimmed build of
 [u-blox/c209-aoa-tag](https://github.com/u-blox/c209-aoa-tag) and is tracked
-by the ANT-B10 anchor on the radar.
+by the ANT-B10 anchor on the radar. The firmware is in
+[`tag-software/`](tag-software/README.md) (Zephyr / NCS v3.4.0, flashed with
+a Black Magic Probe through J1).
 
 KiCad 10 project: `tag/` · project library: `tag/lib/` (made by
 `tools/gen_nina_lib.py`) · fab: JLCPCB 4-layer, PCBA Standard tier, top-side SMT only.

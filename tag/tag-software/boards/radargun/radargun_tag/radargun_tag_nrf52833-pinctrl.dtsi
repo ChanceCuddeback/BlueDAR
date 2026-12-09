@@ -1,0 +1,26 @@
+/*
+ * RadarGun AoA tag pin control.
+ * uart0 uses the same pins as the C209 / EVK-NINA-B4 (NINA GPIO_22/23),
+ * with no flow control.
+ */
+
+&pinctrl {
+	uart0_default: uart0_default {
+		group1 {
+			psels = <NRF_PSEL(UART_TX, 1, 5)>;	/* NINA GPIO_22 -> J2.3 */
+		};
+		group2 {
+			psels = <NRF_PSEL(UART_RX, 0, 29)>;	/* NINA GPIO_23 -> J2.4 */
+			/* J2.4 floats when nothing is attached: pull up to idle-high. */
+			bias-pull-up;
+		};
+	};
+
+	uart0_sleep: uart0_sleep {
+		group1 {
+			psels = <NRF_PSEL(UART_TX, 1, 5)>,
+				<NRF_PSEL(UART_RX, 0, 29)>;
+			low-power-enable;
+		};
+	};
+};

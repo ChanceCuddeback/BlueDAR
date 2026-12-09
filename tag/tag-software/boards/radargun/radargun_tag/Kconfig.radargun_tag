@@ -1,0 +1,4 @@
+# RadarGun AoA tag: u-blox NINA-B406 (nRF52833) on a CR2032.
+
+config BOARD_RADARGUN_TAG
+	select SOC_NRF52833_QIAA
