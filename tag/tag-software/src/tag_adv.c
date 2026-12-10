@@ -73,7 +73,10 @@ static int set_per_param(uint16_t ms)
 	const struct bt_le_per_adv_param p = {
 		.interval_min = MS_TO_PER_ADV_UNITS(ms),
 		.interval_max = MS_TO_PER_ADV_UNITS(ms),
-		.options = BT_LE_PER_ADV_OPT_USE_TX_POWER,
+		/* No BT_LE_PER_ADV_OPT_USE_TX_POWER: the SoftDevice Controller
+		 * rejects it (HCI 0x11). The Eddystone frame carries TX power.
+		 */
+		.options = BT_LE_PER_ADV_OPT_NONE,
 	};
 
 	return bt_le_per_adv_set_param(adv_set, &p);

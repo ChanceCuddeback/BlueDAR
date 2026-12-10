@@ -1,4 +1,4 @@
-﻿# RadarGun tag firmware
+# RadarGun tag firmware
 
 Zephyr / nRF Connect SDK firmware for the RadarGun AoA tag (NINA-B406 on a
 CR2032; hardware in [`../README.md`](../README.md)). It is a cut-down port of
@@ -129,28 +129,28 @@ to `BOARD_ROOT`.
    three holes). Power the tag with a coin cell, or let the probe power it
    with `-PowerTarget` (the BMP's `tpwr`, 3.3 V; D1 keeps the cell from being
    back-fed).
-2. **First time on each board:**
-
-   ```powershell
-   .\scripts\flash.ps1 -Prepare            # add -PowerTarget if there's no cell
-   ```
-
-   `-Prepare` mass-erases the chip, which also unlocks a debug port locked by
-   APPROTECT. Blank modules may arrive locked. It then writes
-   `UICR.APPROTECT = 0x5A`. Newer nRF52833 silicon re-locks SWD on every
-   reset unless that value is set. The firmware
-   (`CONFIG_NRF_APPROTECT_USE_UICR`) reads it and keeps the port open. The
-   mass erase also wipes anything that was on the module at the factory.
-3. **After that:**
+2. Flash:
 
    ```powershell
    .\scripts\flash.ps1                     # build if needed, flash debug, verify
    .\scripts\flash.ps1 -Release -Build     # rebuild and flash release
+   .\scripts\flash.ps1 -Prepare            # force a mass erase first
    ```
 
+   Power the tag from a stable supply. If the probe's 3.3 V sags (weak USB
+   port), the probe drops out mid-flash and its voltage reading jumps
+   between 3.3 V and 1.8 V. A bench supply or coin cell avoids this.
+
+**Debug port protection (APPROTECT).** On this nRF52833 revision, any
+`UICR.APPROTECT` value other than `0xFFFFFFFF` locks SWD at the next reset,
+so it must stay erased. Do not write `0x5A` ("HwDisabled"). That value is
+for newer silicon, and here it locks the chip. If `flash.ps1` finds the
+chip locked, or `UICR.APPROTECT` not erased, it mass-erases the chip
+first. That unlocks it, leaves UICR erased, and wipes whatever was on the
+module from the factory.
+
 `flash.ps1` loads the ELF over GDB, verifies it with `compare-sections`, and
-resets the tag. If it reports a locked chip, run `-Prepare` again. Pass
-`-Port COMx` to skip auto-detection.
+resets the tag. Pass `-Port COMx` to skip auto-detection.
 
 Avoid relying on `west flash` here. Its `blackmagicprobe` runner exits 0
 even when GDB fails to connect or load.
@@ -211,7 +211,7 @@ src/main.c        startup, heartbeat, periodic advertising restart
 src/tag_adv.c     extended + periodic advertising, AoA CTE, TX power
 src/at_host.c     UART AT commands
 src/led.c         PWM debug LED
-scripts/          ncs-env, build, flash (+ -Prepare), rtt, bmp helpers, gen_tag_config.py
+scripts/          ncs-env, build, flash, rtt, bmp helpers, gen_tag_config.py
 ```
 
 Flash layout: the app owns all 512 KiB from `0x0` (no bootloader, no settings storage).
@@ -227,6 +227,5 @@ yet. On the first board, check that:
   shows the name.
 - LED brightness and blink match `tag.yaml`, and the LED draws nothing
   between blinks.
-- `-Prepare` unlocks and re-locks as described.
 - The UART powers down after 10 s.
 - Sleep current on the release build is in line with the C209 numbers above.

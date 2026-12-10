@@ -6,17 +6,19 @@ Flash the RadarGun tag over SWD with a Black Magic Probe (Tag-Connect J1).
     .\scripts\flash.ps1 -Build           # rebuild before flashing
     .\scripts\flash.ps1 -Name BLUE       # rebuild with radar label "BLUE", then flash
     .\scripts\flash.ps1 -Config red.yaml # rebuild with another settings file, then flash
-    .\scripts\flash.ps1 -Prepare         # FIRST TIME on a new board (see below)
+    .\scripts\flash.ps1 -Prepare         # force a mass erase before flashing
     .\scripts\flash.ps1 -PowerTarget     # power the tag from the probe (no coin cell)
     .\scripts\flash.ps1 -Port COM7       # skip probe auto-detection
 
--Prepare (needed once per board, and after any mass erase):
-  1. Mass-erases the nRF52833. This also unlocks a chip whose debug port
-     is locked (APPROTECT), which is how blank NINA-B406 modules arrive.
-  2. Writes UICR.APPROTECT = 0x5A (HwDisabled). The firmware
-     (CONFIG_NRF_APPROTECT_USE_UICR) then keeps SWD open across resets.
-     Without this, newer nRF52833 silicon locks the debug port again on
-     every reset and the next flash needs another mass erase.
+Debug port protection (APPROTECT): on this nRF52833 revision, any
+UICR.APPROTECT value other than 0xFFFFFFFF protects the chip, so
+UICR.APPROTECT must stay erased. Do NOT write 0x5A ("HwDisabled"): that
+value is for newer silicon and locks this chip at the next reset. If the
+chip is locked, or UICR.APPROTECT is not erased, the script first
+mass-erases the chip. That unlocks it and leaves UICR erased.
+
+Power the tag from a stable supply. A sagging supply (e.g. the probe's
+3.3 V output on a weak USB port) makes the probe drop out mid-flash.
 #>
 param(
     [switch]$Debug,      # the default; accepted so callers can be explicit
@@ -47,32 +49,37 @@ Write-Host "==> Black Magic Probe GDB port: $gdbPort"
 
 $scan = Invoke-BmpGdb -GdbPort $gdbPort -PowerTarget:$PowerTarget -Commands @("monitor swdp_scan")
 Write-Host $scan
-if ($scan -notmatch "Nordic nRF52") {
+# BMP names the targets "nRF52 M4" / "nRF52 Access Port" (older firmware:
+# "Nordic nRF52 ..."); a locked chip shows only the access port, "(protected)".
+if ($scan -notmatch "nRF52") {
     throw "No nRF52 found on SWD. Check the Tag-Connect seating, and that the tag is powered (coin cell, or -PowerTarget)."
 }
-$locked = ($scan -match "\(protected\)") -and ($scan -notmatch "M4")
+$locked = ($scan -match "\(protected\)") -and ($scan -notmatch "nRF52 M4")
 
-if ($Prepare) {
-    Write-Host "==> Mass erase + UICR.APPROTECT = HwDisabled"
-    $out = Invoke-BmpGdb -GdbPort $gdbPort -PowerTarget:$PowerTarget -Commands @(
-        "monitor swdp_scan",
-        "attach 1",
-        "monitor erase_mass",
-        "detach",
-        "monitor swdp_scan",
-        "attach 1",
-        "set {unsigned int}0x4001E504 = 1",      # NVMC.CONFIG = WEN
-        "set {unsigned int}0x10001208 = 0x5A",   # UICR.APPROTECT = HwDisabled
-        "set {unsigned int}0x4001E504 = 0",      # NVMC.CONFIG = REN
-        "x/wx 0x10001208",
-        "detach"
-    )
-    Write-Host $out
-    if ($out -notmatch "0x10001208:\s+0x0*5a") {
-        throw "UICR.APPROTECT readback is not 0x5A. If the chip was locked, power-cycle the tag and run -Prepare again."
+$erase = [bool]$Prepare
+if ($locked) {
+    Write-Host "==> Debug port is locked (APPROTECT): mass-erasing to unlock it"
+    $erase = $true
+} elseif (-not $Prepare) {
+    $uicr = Invoke-BmpGdb -GdbPort $gdbPort -PowerTarget:$PowerTarget -Commands @(
+        "monitor swdp_scan", "attach 1", "x/wx 0x10001208", "detach")
+    if ($uicr -notmatch "0x10001208:\s+0xffffffff") {
+        Write-Host "==> UICR.APPROTECT is not erased, so the chip would lock at reset: mass-erasing"
+        $erase = $true
     }
-} elseif ($locked) {
-    throw "The nRF52833 debug port is locked (APPROTECT). Run again with -Prepare to mass-erase and unlock it."
+}
+
+if ($erase) {
+    # Target 1 is the M4 on an unlocked chip and the access port on a locked
+    # one; erase_mass works on both. On the locked access port GDB prints
+    # "Truncated register" errors, which are harmless.
+    $out = Invoke-BmpGdb -GdbPort $gdbPort -PowerTarget:$PowerTarget -Commands @(
+        "monitor swdp_scan", "attach 1", "monitor erase_mass", "detach",
+        "monitor swdp_scan", "attach 1", "x/wx 0x10001208", "detach")
+    Write-Host $out
+    if ($out -notmatch "nRF52 M4" -or $out -notmatch "0x10001208:\s+0xffffffff") {
+        throw "Mass erase did not unlock the chip (see GDB output above). Check the supply and the Tag-Connect, then retry."
+    }
 }
 
 # Same steps as "west flash -r blackmagicprobe", plus a verify. west flash
@@ -82,7 +89,8 @@ $elfGdb = $elf -replace "\\", "/"
 $out = Invoke-BmpGdb -GdbPort $gdbPort -PowerTarget:$PowerTarget -Commands @(
     "monitor swdp_scan",
     "attach 1",
-    "load $elfGdb",
+    "file $elfGdb",
+    "load",
     "compare-sections",
     "kill"
 )
@@ -90,4 +98,4 @@ Write-Host $out
 if ($out -notmatch "Transfer rate" -or $out -notmatch "matched" -or $out -match "MIS-MATCHED") {
     throw "Flash or verify failed (see GDB output above)."
 }
-Write-Host "==> Flashed and verified. The tag resets and starts advertising (red LED flashes once at boot)."
+Write-Host "==> Flashed and verified. The tag resets and starts advertising (LED flashes once at boot)."
