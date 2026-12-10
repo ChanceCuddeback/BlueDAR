@@ -40,6 +40,7 @@ GRID_MARGIN = 24        # px border between the grid and the screen edge
 GRID_DIVS_X = 8         # vertical grid lines
 GRID_DIVS_Y = 6         # horizontal grid lines
 FONT_SIZE = 12
+LABEL_OFFSET = (12, -14)  # px, tag name position relative to its blip (x right, y down)
 
 # --- radar behavior --------------------------------------------------------
 SWEEP_SPEED = 120.0     # px/sec, strobe travels bottom -> top
@@ -88,7 +89,8 @@ QUIT_BUTTON_SIZE = 44   # px, square touch target, bottom-right corner
 # Choose which discovered tags are shown. Nothing selected (the default)
 # shows every tag and never beeps; once tags are selected, only they are
 # shown and only they beep. See radar/selection.py and radar/tag_menu.py.
-COL_SELECTED = (60, 220, 255)   # cyan: selected tags' blips, labels and rows
+COL_SELECTED = COL_BLIP         # selected tags' rows and the active TAGS button
+COL_UNSELECTED = (110, 110, 110) # grey: tags in the list that aren't selected
 UI_FONT_SIZE = 18       # menu text; falls back ~5 px smaller if a name won't fit
 TAGS_BUTTON_W = 84      # px, TAGS button (bottom-left corner)
 TAGS_BUTTON_H = 44

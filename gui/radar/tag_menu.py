@@ -16,7 +16,7 @@ import pygame
 
 from config import (
     UI_FONT_SIZE, TAGS_BUTTON_W, TAGS_BUTTON_H, TAG_ROW_H, TAG_COL_W,
-    UI_TAP_DEBOUNCE, COL_BG, COL_GRID, COL_GRID_DIM, COL_TEXT, COL_SELECTED,
+    UI_TAP_DEBOUNCE, COL_BG, COL_GRID, COL_GRID_DIM, COL_TEXT, COL_SELECTED, COL_UNSELECTED,
 )
 
 _PAD = 4
@@ -107,7 +107,7 @@ class TagMenu:
 
         present: set of tag ids currently being tracked (others are drawn dim).
         """
-        # TAGS button: cyan with a count while a selection is active
+        # TAGS button: bright green with a count while a selection is active
         if selection.active:
             label, col = f"TAGS {selection.count()}", COL_SELECTED
         else:
@@ -136,7 +136,7 @@ class TagMenu:
                 continue
             else:
                 on = selection.is_selected(key)
-                col = COL_SELECTED if on else COL_TEXT
+                col = COL_SELECTED if on else COL_UNSELECTED
                 if key not in present:
                     col = _dim(col, 0.5)      # discovered but not seen lately
                 text = key

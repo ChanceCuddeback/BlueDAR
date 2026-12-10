@@ -114,7 +114,7 @@ def main():
         # 4) draw: only the tags the filter lets through, then the menu on top
         current = targets.targets()
         visible = [t for t in current if selection.is_visible(t.tid)]
-        radar.render(visible, source.status(), selection.is_selected)
+        radar.render(visible, source.status())
         tag_menu.draw(screen, selection, {t.tid for t in current})
         pygame.display.flip()
 

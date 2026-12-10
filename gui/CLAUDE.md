@@ -157,7 +157,8 @@ pass. `Target.heat` is read live every frame regardless of commit state.
   button (bottom-left) opens a panel of big rows, one per tag discovered
   this session (names only) plus ALL (clears the selection). Rules:
   nothing selected (default) = every tag shown, **no beeps**; once tags are
-  selected, only they are shown (in `COL_SELECTED`) and only they beep.
+  selected, only they are shown and only they beep. In the list, selected
+  tags are green (`COL_SELECTED`) and unselected ones grey (`COL_UNSELECTED`).
   Tags discovered after a selection start unselected (hidden). The
   selection is keyed by tag name and outlives pruning, so a selected tag
   that drops out and returns is still selected. Tags not currently
@@ -210,13 +211,13 @@ Fully working against the real u-blox ANT-B10 anchor:
 
 ## Config knobs (`config.py`)
 
-Look: `COL_*` palette, `GRID_MARGIN`, `GRID_DIVS_X/Y`, `FONT_SIZE`.
+Look: `COL_*` palette, `GRID_MARGIN`, `GRID_DIVS_X/Y`, `FONT_SIZE`, `LABEL_OFFSET`.
 Motion: `SWEEP_SPEED`, `TRAIL_FADE` (phosphor tail length), `BLIP_DECAY`.
 Mapping: `FOV_AZ_DEG`, `FOV_EL_DEG`. Heat mask: `RSSI_HEAT_RANGE_DB`,
 `MASK_MIN_RADIUS`, `MASK_MAX_RADIUS`. Status box: `COL_STATUS_TEST`,
 `COL_STATUS_STANDBY`, `COL_STATUS_CONNECTED`. Quit button:
 `QUIT_BUTTON_SIZE`. Sound: `SOUND_ENABLED`, `SOUND_FILE`, `SOUND_VOLUME`.
-Tag filter: `COL_SELECTED`, `UI_FONT_SIZE`, `TAGS_BUTTON_W/H`, `TAG_ROW_H`,
+Tag filter: `COL_SELECTED`, `COL_UNSELECTED`, `UI_FONT_SIZE`, `TAGS_BUTTON_W/H`, `TAG_ROW_H`,
 `TAG_COL_W`, `UI_TAP_DEBOUNCE`.
 Serial: `SERIAL_PORT`, `SERIAL_PORT_INDEX`, `SERIAL_BAUD`,
 `SERIAL_RECONNECT_INTERVAL`, `SERIAL_AVG_WINDOW`, `SERIAL_REFRESH_RATE`. Runtime: `FULLSCREEN`,

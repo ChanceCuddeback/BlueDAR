@@ -15,10 +15,10 @@ given y this frame so the main loop can commit targets it swept over.
 import pygame
 
 from config import (
-    GRID_MARGIN, GRID_DIVS_X, GRID_DIVS_Y, FONT_SIZE,
+    GRID_MARGIN, GRID_DIVS_X, GRID_DIVS_Y, FONT_SIZE, LABEL_OFFSET,
     SWEEP_SPEED, TRAIL_FADE, FOV_AZ_DEG, FOV_EL_DEG,
     MASK_MIN_RADIUS, MASK_MAX_RADIUS, QUIT_BUTTON_SIZE,
-    COL_BG, COL_GRID, COL_GRID_DIM, COL_BLIP, COL_SWEEP, COL_TEXT, COL_SELECTED,
+    COL_BG, COL_GRID, COL_GRID_DIM, COL_BLIP, COL_SWEEP, COL_TEXT,
     COL_STATUS_TEST, COL_STATUS_STANDBY, COL_STATUS_CONNECTED,
 )
 
@@ -107,9 +107,8 @@ class RadarDisplay:
         return lo <= target_y <= hi
 
     # --- render ------------------------------------------------------------
-    def render(self, targets, status, is_selected=lambda tid: False):
-        """Draw one frame. `targets` are the ones to show; selected ones
-        (per `is_selected(tid)`) are drawn in COL_SELECTED."""
+    def render(self, targets, status):
+        """Draw one frame. `targets` are the ones to show."""
         # 1) phosphor decay: subtract a little from every channel (incl. alpha)
         self.trail.fill(
             (TRAIL_FADE, TRAIL_FADE, TRAIL_FADE, TRAIL_FADE),
@@ -133,7 +132,7 @@ class RadarDisplay:
         # 4) blips
         for t in targets:
             if t.committed and t.brightness > 0.01:
-                self._draw_blip(t, COL_SELECTED if is_selected(t.tid) else COL_BLIP)
+                self._draw_blip(t, COL_BLIP)
 
         # 5) HUD
         self._draw_hud()
@@ -163,7 +162,7 @@ class RadarDisplay:
         pygame.draw.circle(self.screen, col, (x, y), 3)
 
         lbl = self.font.render(t.tid, True, col)
-        self.screen.blit(lbl, (x + 6, y - 6))
+        self.screen.blit(lbl, (x + LABEL_OFFSET[0], y + LABEL_OFFSET[1]))
 
     def _draw_hud(self):
         line = f"AoA RADAR  FOV {int(FOV_AZ_DEG)}x{int(FOV_EL_DEG)}"
